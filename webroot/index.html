@@ -275,6 +275,65 @@
       <div class="hint">FHD+ (420dpi) は GPU・メモリ負荷と発熱を軽減します。再起動後も維持されるため戻す際は QHD+ を押してください。</div>
     </section>
 
+    <!-- Appearance & Navigation (Live RRO) -->
+    <section class="card">
+      <div class="row">
+        <div class="section-label">Navigation &amp; RRO Theme (No Reboot)</div>
+        <button class="small" id="btn-theme-reset">Reset</button>
+      </div>
+      <label class="field">ナビゲーションバー（サードパーティランチャーでもジェスチャ強制ON可）
+        <div class="chips" id="nav-chips">
+          <button class="chip" type="button" data-nav="gestural">Gesture</button>
+          <button class="chip" type="button" data-nav="narrow">Narrow</button>
+          <button class="chip" type="button" data-nav="wide">Wide</button>
+          <button class="chip" type="button" data-nav="twobutton">2-Btn</button>
+          <button class="chip" type="button" data-nav="threebutton">3-Btn</button>
+        </div>
+      </label>
+      <label class="field">アクセントカラー
+        <div class="chips" id="accent-chips">
+          <button class="chip" type="button" data-accent="default">Default</button>
+          <button class="chip" type="button" data-accent="ocean">Ocean</button>
+          <button class="chip" type="button" data-accent="orchid">Orchid</button>
+          <button class="chip" type="button" data-accent="purple">Purple</button>
+          <button class="chip" type="button" data-accent="green">Green</button>
+          <button class="chip" type="button" data-accent="cinnamon">Cinnamon</button>
+          <button class="chip" type="button" data-accent="space">Space</button>
+          <button class="chip" type="button" data-accent="black">Black</button>
+        </div>
+      </label>
+      <label class="field">アイコン形状
+        <div class="chips" id="shape-chips">
+          <button class="chip" type="button" data-shape="default">Circle</button>
+          <button class="chip" type="button" data-shape="squircle">Squircle</button>
+          <button class="chip" type="button" data-shape="roundedrect">Rounded</button>
+          <button class="chip" type="button" data-shape="square">Square</button>
+          <button class="chip" type="button" data-shape="teardrop">Teardrop</button>
+        </div>
+      </label>
+      <label class="field">アイコンパック（Android / 設定 / SystemUI）
+        <div class="chips" id="iconpack-chips">
+          <button class="chip" type="button" data-pack="default">Default</button>
+          <button class="chip" type="button" data-pack="rounded">Rounded</button>
+          <button class="chip" type="button" data-pack="filled">Filled</button>
+          <button class="chip" type="button" data-pack="circular">Circular</button>
+        </div>
+      </label>
+      <label class="field">アニメーション速度
+        <div class="chips" id="anim-chips">
+          <button class="chip" type="button" data-anim="0">Off</button>
+          <button class="chip" type="button" data-anim="0.25">0.25x</button>
+          <button class="chip" type="button" data-anim="0.5">0.5x</button>
+          <button class="chip" type="button" data-anim="1.0">1.0x</button>
+        </div>
+      </label>
+      <div class="btn-row">
+        <button class="primary" id="btn-dark-yes">Dark Mode ON</button>
+        <button id="btn-dark-no">Light Mode</button>
+      </div>
+      <div class="hint">Android 10 標準 RRO を即時切替します（再起動不要）。</div>
+    </section>
+
     <!-- CPU Max Frequency -->
     <section class="card">
       <div class="section-label">CPU Max Clock (SDM845)</div>
@@ -731,6 +790,51 @@
         displayMode = "fhd";
         await saveConfig();
         await runAction(`sh "${MOD}/scripts/display.sh" fhd`);
+      });
+
+      function activateChip(containerSel, clicked) {
+        document.querySelectorAll(containerSel + " .chip").forEach((el) => el.classList.remove("active"));
+        if (clicked) clicked.classList.add("active");
+      }
+      document.querySelectorAll("#nav-chips .chip").forEach((c) => {
+        c.addEventListener("click", async () => {
+          activateChip("#nav-chips", c);
+          await runAction(`sh "${MOD}/scripts/theme.sh" navbar ${c.dataset.nav}`);
+        });
+      });
+      document.querySelectorAll("#accent-chips .chip").forEach((c) => {
+        c.addEventListener("click", async () => {
+          activateChip("#accent-chips", c);
+          await runAction(`sh "${MOD}/scripts/theme.sh" accent ${c.dataset.accent}`);
+        });
+      });
+      document.querySelectorAll("#shape-chips .chip").forEach((c) => {
+        c.addEventListener("click", async () => {
+          activateChip("#shape-chips", c);
+          await runAction(`sh "${MOD}/scripts/theme.sh" shape ${c.dataset.shape}`);
+        });
+      });
+      document.querySelectorAll("#iconpack-chips .chip").forEach((c) => {
+        c.addEventListener("click", async () => {
+          activateChip("#iconpack-chips", c);
+          await runAction(`sh "${MOD}/scripts/theme.sh" iconpack ${c.dataset.pack}`);
+        });
+      });
+      document.querySelectorAll("#anim-chips .chip").forEach((c) => {
+        c.addEventListener("click", async () => {
+          activateChip("#anim-chips", c);
+          await runAction(`sh "${MOD}/scripts/theme.sh" anim ${c.dataset.anim}`);
+        });
+      });
+      document.getElementById("btn-dark-yes").addEventListener("click", async () => {
+        await runAction(`sh "${MOD}/scripts/theme.sh" dark yes`);
+      });
+      document.getElementById("btn-dark-no").addEventListener("click", async () => {
+        await runAction(`sh "${MOD}/scripts/theme.sh" dark no`);
+      });
+      document.getElementById("btn-theme-reset").addEventListener("click", async () => {
+        ["#nav-chips", "#accent-chips", "#shape-chips", "#iconpack-chips", "#anim-chips"].forEach((s) => activateChip(s, null));
+        await runAction(`sh "${MOD}/scripts/theme.sh" reset`);
       });
 
       document.getElementById("btn-cpu-apply").addEventListener("click", async () => {

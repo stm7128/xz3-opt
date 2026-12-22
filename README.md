@@ -13,6 +13,7 @@ Safe, reversible APatch module with a zero-dependency offline WebUI for **Sony X
 | **Display resolution** | `scripts/display.sh` | One-tap toggle between QHD+ (`1440x2880 @ 560 dpi`) and FHD+ (`1080x2160 @ 420 dpi`). Resettable anytime (`wm size reset` / `wm density reset`). |
 | **CPU max clock** | `scripts/cpu.sh` | SDM845 profiles: `stock` (`1.77 / 2.80 GHz`), `balanced` (`1.52 / 2.09 GHz`), `saver` (`1.23 / 1.54 GHz`). Automatically resets on reboot. |
 | **System font** | `scripts/font.sh` | Bind-mounts user-selected `.ttf`/`.otf`/`.ttc` fonts from `/sdcard/Fonts` or `/sdcard/Download` over Roboto / NotoSansCJK (no reboot required, resets on reboot). |
+| **Live RRO & nav** | `scripts/theme.sh` | Instant no-reboot switcher for Android 10 gesture navigation (even with 3rd-party launchers), accent colors, icon shapes, icon packs, dark mode, and animation scale. |
 | **Reversible debloat** | `scripts/debloat.sh` | Uses `pm disable-user --user 0` only (never uninstalls). Per-app WebUI toggles with impact notes (48 verified 801SO/optional apps), recording disabled packages in `state/debloat-disabled.txt` for `restore`. |
 | **Live telemetry** | `scripts/telemetry.sh` | Displays free/total RAM, zram usage, battery % and temperature, CPU temperature and max clocks, display mode, and charging-limit state in the WebUI. |
 

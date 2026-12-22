@@ -15,6 +15,7 @@ Xperia XZ3（801SO / Android 10）向けの、**元に戻せる・安全な** AP
 | **解像度・DPI** | `scripts/display.sh` | QHD+（`1440x2880@560`）↔ FHD+（`1080x2160@420`）のワンタップ切替（`wm size reset` で復帰）。 |
 | **CPU 上限クロック** | `scripts/cpu.sh` | SDM845 向け `stock` / `balanced`（1516/2092 MHz） / `saver`（1228/1536 MHz）。再起動で自然復帰。 |
 | **システムフォント** | `scripts/font.sh` | `/sdcard/Fonts` や `/sdcard/Download` の `.ttf`/`.otf`/`.ttc` を Roboto / NotoSansCJK へ bind mount 適用（再起動不要・再起動で自動復帰）。 |
+| **RRO / ナビ切替** | `scripts/theme.sh` | 再起動なしでジェスチャナビ強制ON、アクセントカラー、アイコン形状、アイコンパック、ダークモード、アニメ速度を切替。 |
 | **温度・メモリ表示** | `scripts/telemetry.sh` | WebUI の Status カードに RAM / zram / 電池温度 / CPU 温度・上限 / 解像度を表示。 |
 
 ## 使い方
