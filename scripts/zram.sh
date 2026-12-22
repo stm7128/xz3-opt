@@ -11,6 +11,8 @@ ZRAM_SYS="/sys/block/zram0"
 ZRAM_DEV="/dev/block/zram0"
 SWAPPINESS_NODE="/proc/sys/vm/swappiness"
 BACKUP_FILE="$STATE_DIR/zram.bak"
+# Require at least 512 MiB of free RAM headroom after decompressing swapped pages
+HEADROOM_KB=524288
 
 read_active_algo() {
     if [ ! -r "$ZRAM_SYS/comp_algorithm" ]; then
@@ -26,6 +28,14 @@ algo_supported() {
     tr ' ' '\n' < "$ZRAM_SYS/comp_algorithm" | sed 's/^\[//;s/\]$//' | grep -qx "$want"
 }
 
+zram_used_kb() {
+    awk '$1=="/dev/block/zram0" {print $4}' /proc/swaps 2>/dev/null | head -n 1
+}
+
+mem_avail_kb() {
+    awk '/^MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null | head -n 1
+}
+
 save_backup() {
     [ -f "$BACKUP_FILE" ] && return 0
     orig_size="$(cat "$ZRAM_SYS/disksize" 2>/dev/null || echo 0)"
@@ -39,6 +49,36 @@ save_backup() {
     log "[zram] backup saved: disksize=$orig_size algo=${orig_algo:-unknown} swappiness=${orig_swap:-unknown}"
 }
 
+check_swapoff_safe() {
+    used="$(zram_used_kb)"
+    is_uint "$used" || used=0
+    [ "$used" -eq 0 ] && return 0
+
+    avail="$(mem_avail_kb)"
+    is_uint "$avail" || avail=0
+    need="$(expr "$used" + "$HEADROOM_KB")"
+
+    if [ "$avail" -lt "$need" ]; then
+        used_mb="$(expr "$used" / 1024)"
+        avail_mb="$(expr "$avail" / 1024)"
+        need_mb="$(expr "$need" / 1024)"
+        log "[zram] aborted to avoid freeze: zram used=${used_mb} MiB, MemAvailable=${avail_mb} MiB (need >= ${need_mb} MiB)."
+        log "[zram] close background apps and retry, or apply right after reboot."
+        return 1
+    fi
+    return 0
+}
+
+apply_swappiness() {
+    val="$1"
+    if [ -n "$val" ] && is_uint "$val" && [ -w "$SWAPPINESS_NODE" ]; then
+        if [ "$val" -le 200 ]; then
+            echo "$val" > "$SWAPPINESS_NODE" 2>/dev/null && \
+                log "[zram] vm.swappiness -> $val"
+        fi
+    fi
+}
+
 configure_zram() {
     target_bytes="$1"
     target_algo="$2"
@@ -48,7 +88,22 @@ configure_zram() {
         return 1
     fi
 
+    cur_bytes="$(cat "$ZRAM_SYS/disksize" 2>/dev/null || echo 0)"
+    cur_algo="$(read_active_algo)"
+    if [ "$cur_bytes" = "$target_bytes" ] && { [ -z "$target_algo" ] || [ "$cur_algo" = "$target_algo" ]; }; then
+        if [ "$target_bytes" = "0" ] || grep -q "$ZRAM_DEV" /proc/swaps 2>/dev/null; then
+            log "[zram] disksize and algorithm already match; skipping swapoff."
+            return 0
+        fi
+    fi
+
     if grep -q "$ZRAM_DEV" /proc/swaps 2>/dev/null; then
+        check_swapoff_safe || return 1
+        sync 2>/dev/null || true
+        if [ -w /proc/sys/vm/drop_caches ]; then
+            echo 1 > /proc/sys/vm/drop_caches 2>/dev/null || true
+        fi
+        log "[zram] running swapoff (may pause briefly)..."
         swapoff "$ZRAM_DEV" 2>/dev/null || {
             log "[zram] swapoff failed (RAM pressure?); aborting without changes."
             return 1
@@ -111,17 +166,9 @@ cmd_apply() {
     save_backup
     target_bytes="$(expr "$size_mb" \* 1048576)"
     if ! configure_zram "$target_bytes" "${ZRAM_ALGO:-}"; then
-        log "[zram] apply failed; attempting restore."
-        cmd_restore
         return 1
     fi
-
-    if [ -n "${VM_SWAPPINESS:-}" ] && is_uint "$VM_SWAPPINESS" && [ -w "$SWAPPINESS_NODE" ]; then
-        if [ "$VM_SWAPPINESS" -le 200 ]; then
-            echo "$VM_SWAPPINESS" > "$SWAPPINESS_NODE" 2>/dev/null && \
-                log "[zram] vm.swappiness -> $VM_SWAPPINESS"
-        fi
-    fi
+    apply_swappiness "${VM_SWAPPINESS:-}"
 }
 
 cmd_restore() {
@@ -132,12 +179,9 @@ cmd_restore() {
     # shellcheck source=/dev/null
     . "$BACKUP_FILE"
     if [ -n "${ORIG_DISKSIZE:-}" ]; then
-        configure_zram "$ORIG_DISKSIZE" "${ORIG_ALGO:-}" || true
+        configure_zram "$ORIG_DISKSIZE" "${ORIG_ALGO:-}" || return 1
     fi
-    if [ -n "${ORIG_SWAPPINESS:-}" ] && is_uint "$ORIG_SWAPPINESS" && [ -w "$SWAPPINESS_NODE" ]; then
-        echo "$ORIG_SWAPPINESS" > "$SWAPPINESS_NODE" 2>/dev/null || true
-        log "[zram] vm.swappiness restored -> $ORIG_SWAPPINESS"
-    fi
+    apply_swappiness "${ORIG_SWAPPINESS:-}"
 }
 
 cmd_status() {

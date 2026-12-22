@@ -6,7 +6,7 @@ $ErrorActionPreference = "Stop"
 
 $ModDir = $PSScriptRoot
 if (-not $OutZip) {
-    $OutZip = Join-Path $ModDir "xz3-opt-v0.2.0.zip"
+    $OutZip = Join-Path $ModDir "xz3-opt-v0.2.1.zip"
 }
 
 if (Test-Path $OutZip) {

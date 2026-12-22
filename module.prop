@@ -1,6 +1,6 @@
 id=xz3-opt
 name=XZ3 Optimizer
-version=v0.2.0
-versionCode=3
+version=v0.2.1
+versionCode=4
 author=ghostlock-xz3
 description=Safe, reversible post-root tuning for Xperia XZ3 (801SO / Android 10): zram sizing, charging limit, FHD+ display toggle, CPU max clock profiles, reversible debloat, and offline WebUI.
