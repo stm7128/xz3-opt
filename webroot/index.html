@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>XZ3 Optimizer</title>
+  <style>
+    :root {
+      --bg: #121212;
+      --appbar: #1f1f1f;
+      --surface: #1e1e1e;
+      --border: #2f2f2f;
+      --text: #f2f2f2;
+      --muted: #a8a8a8;
+      --accent: #64b5f6;
+      --accent-ink: #0b1929;
+      --ok-bg: #1b3a2d;
+      --ok-fg: #81c784;
+      --warn-bg: #3b2d18;
+      --warn-fg: #ffb74d;
+      --idle-bg: #252525;
+      --log-bg: #161616;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Roboto, "Noto Sans JP", system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      height: 56px;
+      padding: 0 16px;
+      background: var(--appbar);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .container { padding: 14px 14px 28px; display: flex; flex-direction: column; gap: 12px; max-width: 640px; margin: 0 auto; }
+    .banner {
+      display: none;
+      padding: 8px 12px;
+      border-radius: 4px;
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      font-size: 12px;
+      border: 1px solid #5a4220;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .stat-box {
+      background: var(--log-bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .stat-k { font-size: 10px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+    .stat-v { font-size: 13px; font-weight: 700; font-family: ui-monospace, Menlo, Consolas, monospace; }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 3px;
+      background: var(--idle-bg);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .badge.ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip {
+      flex: 0 0 auto;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 3px;
+      border: 1px solid #3d3d3d;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .chip.active { border-color: var(--accent); color: var(--accent); background: #132638; font-weight: 700; }
+    label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); flex: 1; }
+    input[type="number"], select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 4px;
+      border: 1px solid #3d3d3d;
+      background: var(--log-bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .btn-row { display: flex; gap: 8px; }
+    button {
+      flex: 1;
+      height: 40px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid #3d3d3d;
+      background: var(--surface);
+      color: var(--text);
+    }
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+    button.small { flex: none; height: 28px; padding: 0 10px; font-size: 11px; font-weight: 700; }
+    button.link { flex: none; height: 28px; padding: 0 8px; border: none; background: transparent; color: var(--accent); font-size: 11px; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .log-box {
+      background: var(--log-bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 220px;
+      overflow-y: auto;
+      margin: 0;
+    }
+    .hint { font-size: 11px; color: var(--muted); }
+    .switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .switch input { accent-color: var(--accent); width: 16px; height: 16px; }
+    .pkg-group { font-size: 11px; font-weight: 700; color: var(--accent); margin-top: 4px; }
+    .pkg-list { display: flex; flex-direction: column; gap: 6px; }
+    .pkg-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--log-bg);
+    }
+    .pkg-meta { display: flex; flex-direction: column; min-width: 0; }
+    .pkg-name { font-size: 13px; color: var(--text); }
+    .pkg-id { font-size: 10px; color: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pkg-note { font-size: 10px; color: #8c96a4; margin-top: 1px; }
+    .pkg-toggle { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+    .pkg-item.disabled .pkg-name { color: var(--muted); text-decoration: line-through; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>XZ3 Optimizer</h1>
+    <button class="small" id="btn-refresh">Refresh</button>
+  </header>
+
+  <main class="container">
+    <div class="banner" id="demo-banner">
+      WebUI bridge (window.ksu) が検出されないためプレビューモードで表示しています。
+    </div>
+
+    <!-- Live Telemetry Status -->
+    <section class="card">
+      <div class="row">
+        <div class="section-label">Status</div>
+        <span class="badge" id="st-charge">Charge: -</span>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <span class="stat-k">RAM Free / Total</span>
+          <span class="stat-v" id="st-ram">-</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-k">zram Used / Size</span>
+          <span class="stat-v" id="st-zram">-</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-k">Battery / Temp</span>
+          <span class="stat-v" id="st-bat">-</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-k">CPU Temp / Max</span>
+          <span class="stat-v" id="st-cpu">-</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-k">Display</span>
+          <span class="stat-v" id="st-disp">-</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-k">Debloat Disabled</span>
+          <span class="stat-v" id="st-debloat">-</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- zram -->
+    <section class="card">
+      <div class="row">
+        <div class="section-label">zram</div>
+        <label class="switch"><input type="checkbox" id="en-zram" checked /> Enabled</label>
+      </div>
+      <div class="chips" id="zram-chips">
+        <button class="chip" type="button" data-mb="1536">1536 MiB</button>
+        <button class="chip active" type="button" data-mb="2048">2048 MiB</button>
+        <button class="chip" type="button" data-mb="2560">2560 MiB</button>
+        <button class="chip" type="button" data-mb="3072">3072 MiB</button>
+      </div>
+      <div class="row">
+        <label class="field">Size (MiB)
+          <input type="number" id="zram-mb" min="0" max="4096" step="128" value="2048" />
+        </label>
+        <label class="field">Algorithm
+          <select id="zram-algo">
+            <option value="lz4">lz4</option>
+            <option value="lzo">lzo</option>
+            <option value="deflate">deflate</option>
+          </select>
+        </label>
+        <label class="field">Swappiness
+          <input type="number" id="vm-swap" min="0" max="200" value="100" />
+        </label>
+      </div>
+      <div class="btn-row">
+        <button class="primary" id="btn-zram-apply">Save &amp; Apply</button>
+        <button id="btn-zram-restore">Restore</button>
+      </div>
+    </section>
+
+    <!-- Display -->
+    <section class="card">
+      <div class="section-label">Display Resolution</div>
+      <div class="btn-row">
+        <button id="btn-disp-stock">QHD+ (1440×2880)</button>
+        <button class="primary" id="btn-disp-fhd">FHD+ (1080×2160)</button>
+      </div>
+      <div class="hint">FHD+ (420dpi) は GPU・メモリ負荷と発熱を軽減します。再起動後も維持されるため戻す際は QHD+ を押してください。</div>
+    </section>
+
+    <!-- CPU Max Frequency -->
+    <section class="card">
+      <div class="section-label">CPU Max Clock (SDM845)</div>
+      <div class="chips" id="cpu-chips">
+        <button class="chip active" type="button" data-prof="stock">Stock (1.77 / 2.80 GHz)</button>
+        <button class="chip" type="button" data-prof="balanced">Balanced (1.52 / 2.09 GHz)</button>
+        <button class="chip" type="button" data-prof="saver">Saver (1.23 / 1.54 GHz)</button>
+      </div>
+      <div class="btn-row">
+        <button class="primary" id="btn-cpu-apply">Save &amp; Apply</button>
+        <button id="btn-cpu-restore">Restore</button>
+      </div>
+      <div class="hint">再起動すると自動で Stock に戻ります（temproot 運用向け）。</div>
+    </section>
+
+    <!-- Charge Limit -->
+    <section class="card">
+      <div class="row">
+        <div class="section-label">Charge Limit</div>
+        <label class="switch"><input type="checkbox" id="en-charge" checked /> Enabled</label>
+      </div>
+      <label class="field">Stop at: <strong id="lbl-limit">80%</strong>
+        <input type="range" id="charge-limit" min="50" max="100" value="80" />
+      </label>
+      <label class="field">Resume at: <strong id="lbl-resume">75%</strong>
+        <input type="range" id="charge-resume" min="45" max="95" value="75" />
+      </label>
+      <label class="field">Control Node
+        <select id="charge-node">
+          <option value="">Auto (input_suspend)</option>
+          <option value="/sys/class/power_supply/battery/input_suspend">input_suspend (1/0)</option>
+          <option value="/sys/class/power_supply/battery/charging_enabled">charging_enabled (0/1)</option>
+          <option value="/sys/class/power_supply/battery/smart_charging_interruption">smart_charging_interruption (1/0)</option>
+        </select>
+      </label>
+      <div class="btn-row">
+        <button class="primary" id="btn-charge-start">Save &amp; Start</button>
+        <button id="btn-charge-stop">Stop</button>
+        <button id="btn-charge-probe">Probe</button>
+      </div>
+      <div class="hint">停止・アンインストール時は自動で充電制御を元の値へ戻します。</div>
+    </section>
+
+    <!-- Per-app Reversible Debloat -->
+    <section class="card">
+      <div class="row">
+        <div class="section-label">Reversible Debloat (801SO)</div>
+        <label class="switch"><input type="checkbox" id="en-debloat" /> Auto</label>
+      </div>
+      <div class="hint">チェックを入れたアプリを <code>pm disable-user --user 0</code> で無効化します（ファイル・おサイフ・AOSP緊急速報は除外）。</div>
+      <div class="btn-row">
+        <button class="primary" id="btn-debloat-apply-checked">Disable Checked</button>
+        <button id="btn-debloat-restore">Restore All</button>
+      </div>
+      <div class="pkg-list" id="pkg-list"></div>
+    </section>
+
+    <!-- Log -->
+    <section class="card">
+      <div class="row">
+        <div class="section-label">Log</div>
+        <div>
+          <button class="link" id="btn-log-refresh">Reload</button>
+          <button class="link" id="btn-log-clear">Clear</button>
+        </div>
+      </div>
+      <pre class="log-box" id="log-box">Ready.</pre>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const MOD = "/data/adb/modules/xz3-opt";
+      const hasKsu = typeof window.ksu !== "undefined" && typeof window.ksu.exec === "function";
+      let cbSeq = 0;
+      let cpuProfile = "stock";
+      let displayMode = "stock";
+
+      const PKGS = [
+        { group: "SoftBank", items: [
+          ["jp.softbank.carrierprofilesetting", "キャリアプロファイル設定", "起動時の初期設定ポップアップを抑止（再起動後も維持確認済み）"],
+          ["jp.softbank.beginnerguide", "スマホはじめてガイド", "初心者向けガイドアプリを非表示化"],
+          ["jp.softbank.mb.ichinaviclt", "位置ナビ", "子ども・家族の見守り位置通知を停止"],
+          ["jp.softbank.meiwakudenwablock", "迷惑電話ブロック", "SoftBank 迷惑電話判定サービスを停止"],
+          ["jp.co.softbank.mb.pim", "あんしんバックアップ", "キャリアの電話帳バックアップを停止"],
+          ["jp.co.softbank.wispr.froyo", "Wi-Fiスポット設定", "SoftBank Wi-Fi スポット自動ログインを停止"],
+          ["jp.softbank.mb.bhssimple", "App Pass / カスタム系", "キャリア向けカスタム・ランチャー連携を停止"],
+          ["jp.softbank.mb.cbrl", "SoftBank 緊急速報ランチャー", "アイコンのみ非表示（Android 本体の緊急速報受信は維持）"],
+          ["jp.softbank.mb.dmb", "災害用伝言板", "SoftBank 災害用伝言板アプリを非表示化"],
+          ["jp.softbank.mobileid.installer", "モバイルID インストーラ", "キャリアアプリ自動導入・ポップアップを停止"],
+          ["jp.softbank.mobileid.prefact", "モバイルID Preact", "モバイルID の事前起動処理を停止"],
+          ["jp.softbank.mb.passwordmanager", "パスワードマネージャー", "SoftBank 提供のパスワード管理を非表示化"],
+          ["jp.softbank.mb.plusmessage", "+メッセージ", "SMS は標準メッセージ側へ（+メッセージ不使用なら安全）"],
+          ["jp.softbank.spkids.kidshome", "ジュニアスマホ / キッズホーム", "キッズ向け簡易ホームを非表示化"],
+          ["jp.softbank.mb.parentalcontrols", "あんしんフィルター", "ペアレンタルコントロール・制限機能を停止"],
+        ]},
+        { group: "Sony / プリインストール", items: [
+          ["com.sonymobile.scan3d", "3Dクリエーター", "3D スキャンカメラ機能を非表示化"],
+          ["com.sonymobile.email", "Eメール", "Sony 標準メールアプリを停止（Gmail 等を使うなら不要）"],
+          ["com.sonymobile.androidapp.cameraaddon.areffect", "ARエフェクト", "カメラの AR アドオンを非表示化"],
+          ["com.sonymobile.backgrounddefocus", "ぼけエフェクト", "カメラのぼけ撮影アドオンを非表示化"],
+          ["com.sonymobile.android.addoncamera.soundphoto", "サウンドフォト", "音声付き写真アドオンを非表示化"],
+          ["com.sonymobile.moviecreator", "ムービークリエイター", "自動動画作成アプリ・バックグラウンド処理を停止"],
+          ["com.sonymobile.recallplaybackphotos", "思い出フォト", "アルバムの思い出再生通知を停止"],
+          ["com.sonymobile.cpssupport", "CPS サポート", "Sony サポート連携アプリを停止"],
+          ["jp.sony.spot.sp", "Xperia Lounge / Spot", "Sony 向けお知らせ・販促アプリを停止"],
+          ["com.mobileselect.kicker", "モバイルセレクト (Kicker)", "プリインアプリ推奨通知を停止"],
+          ["com.mobileselect.somcprein", "モバイルセレクト (Prein)", "プリインアプリ推奨本体・通知ドットを停止"],
+          ["jp.co.optim.orusoxp00", "リモートサポート", "遠隔サポートアプリを非表示化"],
+          ["jp.co.fsi.fs1seg", "テレビ（ワンセグ / フルセグ）", "地デジ視聴アプリを無効化（TV 機能を使わない場合のみ）"],
+          ["com.facebook.appmanager", "Facebook App Manager", "Facebook 系バックグラウンド更新を停止"],
+          ["com.facebook.services", "Facebook Services", "Facebook 常駐サービスを停止"],
+          ["com.facebook.system", "Facebook App Installer", "Facebook 自動インストーラを停止"],
+          ["com.amazon.avod.thirdpartyclient", "Prime Video (プリイン)", "Amazon 動画プリインを非表示化"],
+          ["com.booking", "Booking.com", "宿泊予約プリインを非表示化"],
+          ["com.touchtype.swiftkey", "SwiftKey キーボード", "IME 切替済みのときだけ無効化（Gboard 利用推奨）"],
+          ["com.touchtype.swiftkey.res.overlay", "SwiftKey オーバーレイ", "SwiftKey 未使用時のみ無効化"],
+          ["com.swiftkey.swiftkeyconfigurator", "SwiftKey 設定", "SwiftKey 未使用時のみ無効化"],
+        ]},
+        { group: "Google (任意)", items: [
+          ["com.google.android.music", "Play Music", "サービス終了済みのため無効化して問題なし"],
+          ["com.google.android.videos", "Play ムービー / TV", "動画購入アプリ不使用なら無効化可"],
+          ["com.google.android.apps.magazines", "Google ニュース", "ニュースアプリ不使用なら無効化可"],
+          ["com.google.android.apps.tachyon", "Google Duo / Meet", "ビデオ通話不使用なら無効化可"],
+          ["com.google.android.apps.docs", "Google ドライブ", "クラウド不使用なら無効化可"],
+          ["com.google.android.apps.docs.editors.docs", "Google ドキュメント", "不使用なら無効化可"],
+          ["com.google.android.apps.docs.editors.sheets", "Google スプレッドシート", "不使用なら無効化可"],
+          ["com.google.android.apps.docs.editors.slides", "Google スライド", "不使用なら無効化可"],
+          ["com.google.android.apps.wellbeing", "Digital Wellbeing", "利用時間トラッキング・常駐計測を停止"],
+          ["com.google.android.gms.location.history", "ロケーション履歴", "位置履歴レポート処理を停止"],
+          ["com.google.android.feedback", "フィードバック", "Google への不具合送信UIを停止"],
+          ["com.google.android.marvin.talkback", "TalkBack", "画面読み上げ不使用なら無効化可"],
+        ]},
+      ];
+
+      if (!hasKsu) {
+        document.getElementById("demo-banner").style.display = "block";
+      }
+
+      function exec(cmd) {
+        if (!hasKsu) {
+          return Promise.resolve({ errno: 0, stdout: "[demo] " + cmd, stderr: "" });
+        }
+        return new Promise((resolve) => {
+          const cbName = "__xz3_cb_" + (++cbSeq);
+          window[cbName] = function (errno, stdout, stderr) {
+            delete window[cbName];
+            resolve({ errno: Number(errno) || 0, stdout: stdout || "", stderr: stderr || "" });
+          };
+          try {
+            window.ksu.exec(cmd, "{}", cbName);
+          } catch (e) {
+            delete window[cbName];
+            resolve({ errno: 1, stdout: "", stderr: String(e) });
+          }
+        });
+      }
+
+      function setBadge(id, text, cls) {
+        const el = document.getElementById(id);
+        el.textContent = text;
+        el.className = "badge" + (cls ? " " + cls : "");
+      }
+
+      function appendLog(text) {
+        const box = document.getElementById("log-box");
+        const clean = String(text || "").trim();
+        if (!clean) return;
+        box.textContent = clean;
+        box.scrollTop = box.scrollHeight;
+      }
+
+      function intVal(id, min, max, fallback) {
+        const n = parseInt(document.getElementById(id).value, 10);
+        if (isNaN(n)) return fallback;
+        return Math.max(min, Math.min(max, n));
+      }
+
+      function nodeVals(node) {
+        if (node.endsWith("/charging_enabled")) return { stop: "0", resume: "1" };
+        if (node.endsWith("/input_suspend") || node.endsWith("/smart_charging_interruption")) {
+          return { stop: "1", resume: "0" };
+        }
+        return { stop: "", resume: "" };
+      }
+
+      function buildConfigText() {
+        const node = document.getElementById("charge-node").value;
+        const vals = nodeVals(node);
+        const limit = intVal("charge-limit", 50, 100, 80);
+        let resume = intVal("charge-resume", 45, 95, 75);
+        if (resume >= limit) resume = Math.max(45, limit - 5);
+        return [
+          "ENABLE_ZRAM=" + (document.getElementById("en-zram").checked ? "1" : "0"),
+          "ZRAM_SIZE_MB=" + intVal("zram-mb", 0, 4096, 2048),
+          "ZRAM_ALGO=" + document.getElementById("zram-algo").value,
+          "VM_SWAPPINESS=" + intVal("vm-swap", 0, 200, 100),
+          "ENABLE_CHARGE_LIMIT=" + (document.getElementById("en-charge").checked ? "1" : "0"),
+          "CHARGE_LIMIT_PCT=" + limit,
+          "CHARGE_RESUME_PCT=" + resume,
+          "CHARGE_POLL_SEC=30",
+          "CHARGE_CTRL_NODE=" + node,
+          "CHARGE_STOP_VAL=" + vals.stop,
+          "CHARGE_RESUME_VAL=" + vals.resume,
+          "ENABLE_DEBLOAT=" + (document.getElementById("en-debloat").checked ? "1" : "0"),
+          "DISPLAY_MODE=" + displayMode,
+          "CPU_PROFILE=" + cpuProfile,
+        ].join("\n") + "\n";
+      }
+
+      async function saveConfig() {
+        const b64 = btoa(buildConfigText());
+        await exec(`printf '%s' '${b64}' | base64 -d > "${MOD}/config.conf"`);
+      }
+
+      function renderPkgList(disabledSet) {
+        const root = document.getElementById("pkg-list");
+        root.innerHTML = "";
+        PKGS.forEach((sec) => {
+          const g = document.createElement("div");
+          g.className = "pkg-group";
+          g.textContent = sec.group;
+          root.appendChild(g);
+          sec.items.forEach(([pkg, label, note]) => {
+            const isDis = disabledSet.has(pkg);
+            const row = document.createElement("label");
+            row.className = "pkg-item" + (isDis ? " disabled" : "");
+            const meta = document.createElement("div");
+            meta.className = "pkg-meta";
+            const nm = document.createElement("span");
+            nm.className = "pkg-name";
+            nm.textContent = label;
+            const id = document.createElement("span");
+            id.className = "pkg-id";
+            id.textContent = pkg;
+            meta.appendChild(nm);
+            meta.appendChild(id);
+            if (note) {
+              const nt = document.createElement("span");
+              nt.className = "pkg-note";
+              nt.textContent = note;
+              meta.appendChild(nt);
+            }
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.className = "pkg-toggle";
+            cb.dataset.pkg = pkg;
+            cb.checked = isDis;
+            cb.addEventListener("change", () => toggleSinglePkg(pkg, cb.checked, row));
+            row.appendChild(meta);
+            row.appendChild(cb);
+            root.appendChild(row);
+          });
+        });
+      }
+
+      async function toggleSinglePkg(pkg, disable, rowEl) {
+        rowEl.classList.toggle("disabled", disable);
+        if (!hasKsu) {
+          appendLog(`[demo] ${disable ? "disable" : "enable"} ${pkg}`);
+          return;
+        }
+        const rec = `${MOD}/state/debloat-disabled.txt`;
+        if (disable) {
+          const r = await exec(`pm disable-user --user 0 "${pkg}" && (grep -qx "${pkg}" "${rec}" 2>/dev/null || echo "${pkg}" >> "${rec}") && sync`);
+          appendLog(r.stdout || r.stderr || `disabled ${pkg}`);
+        } else {
+          const r = await exec(`pm enable "${pkg}" && grep -vx "${pkg}" "${rec}" > "${rec}.tmp" 2>/dev/null; mv "${rec}.tmp" "${rec}" 2>/dev/null; sync`);
+          appendLog(r.stdout || r.stderr || `enabled ${pkg}`);
+        }
+        await refreshStatus();
+      }
+
+      async function loadDisabledPackages() {
+        const set = new Set();
+        if (hasKsu) {
+          const r = await exec(`pm list packages -d --user 0`);
+          if (r.stdout) {
+            r.stdout.split("\n").forEach((line) => {
+              const m = line.trim().match(/^package:(.+)$/);
+              if (m) set.add(m[1]);
+            });
+          }
+        }
+        renderPkgList(set);
+      }
+
+      function syncRangeLabels() {
+        document.getElementById("lbl-limit").textContent = document.getElementById("charge-limit").value + "%";
+        document.getElementById("lbl-resume").textContent = document.getElementById("charge-resume").value + "%";
+      }
+
+      function syncZramChips() {
+        const cur = String(document.getElementById("zram-mb").value);
+        document.querySelectorAll("#zram-chips .chip").forEach((c) => c.classList.toggle("active", c.dataset.mb === cur));
+      }
+
+      function syncCpuChips() {
+        document.querySelectorAll("#cpu-chips .chip").forEach((c) => c.classList.toggle("active", c.dataset.prof === cpuProfile));
+      }
+
+      async function loadConfig() {
+        if (!hasKsu) return;
+        const r = await exec(`cat "${MOD}/config.conf" 2>/dev/null`);
+        if (r.errno !== 0 || !r.stdout) return;
+        const map = {};
+        r.stdout.split("\n").forEach((line) => {
+          const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+          if (m) map[m[1]] = m[2].trim();
+        });
+        if (map.ENABLE_ZRAM !== undefined) document.getElementById("en-zram").checked = map.ENABLE_ZRAM === "1";
+        if (map.ZRAM_SIZE_MB) document.getElementById("zram-mb").value = map.ZRAM_SIZE_MB;
+        if (map.ZRAM_ALGO) document.getElementById("zram-algo").value = map.ZRAM_ALGO;
+        if (map.VM_SWAPPINESS) document.getElementById("vm-swap").value = map.VM_SWAPPINESS;
+        if (map.ENABLE_CHARGE_LIMIT !== undefined) document.getElementById("en-charge").checked = map.ENABLE_CHARGE_LIMIT === "1";
+        if (map.CHARGE_LIMIT_PCT) document.getElementById("charge-limit").value = map.CHARGE_LIMIT_PCT;
+        if (map.CHARGE_RESUME_PCT) document.getElementById("charge-resume").value = map.CHARGE_RESUME_PCT;
+        if (map.CHARGE_CTRL_NODE !== undefined) document.getElementById("charge-node").value = map.CHARGE_CTRL_NODE;
+        if (map.ENABLE_DEBLOAT !== undefined) document.getElementById("en-debloat").checked = map.ENABLE_DEBLOAT === "1";
+        if (map.DISPLAY_MODE) displayMode = map.DISPLAY_MODE;
+        if (map.CPU_PROFILE) cpuProfile = map.CPU_PROFILE;
+        syncRangeLabels();
+        syncZramChips();
+        syncCpuChips();
+      }
+
+      async function refreshStatus() {
+        if (!hasKsu) {
+          document.getElementById("st-ram").textContent = "1636 / 3682 MB";
+          document.getElementById("st-zram").textContent = "794 / 1385 MB · lz4";
+          document.getElementById("st-bat").textContent = "80% · 29.0°C";
+          document.getElementById("st-cpu").textContent = "28.5°C · 1766/2803";
+          document.getElementById("st-disp").textContent = "1440x2880 @ 560";
+          document.getElementById("st-debloat").textContent = "0 recorded";
+          setBadge("st-charge", "Charge: stopped", "");
+          return;
+        }
+        const r = await exec(`sh "${MOD}/scripts/telemetry.sh"`);
+        const t = {};
+        (r.stdout || "").split("\n").forEach((line) => {
+          const i = line.indexOf("=");
+          if (i > 0) t[line.slice(0, i)] = line.slice(i + 1).trim();
+        });
+        document.getElementById("st-ram").textContent = `${t.mem_avail_mb || "?"} / ${t.mem_total_mb || "?"} MB`;
+        document.getElementById("st-zram").textContent = `${t.zram_used_mb || "0"} / ${t.zram_size_mb || "0"} MB · ${t.zram_algo || "?"}`;
+        document.getElementById("st-bat").textContent = `${t.bat_pct || "?"}% · ${t.bat_temp_c || "?"}°C`;
+        document.getElementById("st-cpu").textContent = `${t.cpu_temp_c || "?"}°C · ${t.cpu0_max_mhz || "?"}/${t.cpu4_max_mhz || "?"}`;
+        document.getElementById("st-disp").textContent = `${t.disp_size || "?"} @ ${t.disp_density || "?"}`;
+        document.getElementById("st-debloat").textContent = `${t.debloat_count || "0"} recorded`;
+        setBadge("st-charge", t.charge_running === "1" ? "Charge: running" : "Charge: stopped", t.charge_running === "1" ? "ok" : "");
+      }
+
+      async function refreshLog() {
+        if (!hasKsu) return;
+        const r = await exec(`tail -n 80 "${MOD}/logs/xz3-opt.log" 2>/dev/null`);
+        appendLog(r.stdout || "(no log yet)");
+      }
+
+      async function runAction(cmd) {
+        appendLog("Running...");
+        const r = await exec(cmd);
+        appendLog((r.stdout || "") + (r.stderr ? "\n" + r.stderr : ""));
+        await refreshStatus();
+      }
+
+      document.getElementById("charge-limit").addEventListener("input", syncRangeLabels);
+      document.getElementById("charge-resume").addEventListener("input", syncRangeLabels);
+      document.getElementById("zram-mb").addEventListener("input", syncZramChips);
+      document.querySelectorAll("#zram-chips .chip").forEach((c) => {
+        c.addEventListener("click", () => {
+          document.getElementById("zram-mb").value = c.dataset.mb;
+          syncZramChips();
+        });
+      });
+      document.querySelectorAll("#cpu-chips .chip").forEach((c) => {
+        c.addEventListener("click", () => {
+          cpuProfile = c.dataset.prof;
+          syncCpuChips();
+        });
+      });
+
+      document.getElementById("btn-refresh").addEventListener("click", () => { refreshStatus(); refreshLog(); loadDisabledPackages(); });
+      document.getElementById("btn-log-refresh").addEventListener("click", refreshLog);
+      document.getElementById("btn-log-clear").addEventListener("click", async () => {
+        if (hasKsu) await exec(`: > "${MOD}/logs/xz3-opt.log"`);
+        appendLog("Cleared.");
+      });
+
+      document.getElementById("btn-zram-apply").addEventListener("click", async () => {
+        await saveConfig();
+        await runAction(`sh "${MOD}/scripts/zram.sh" apply`);
+      });
+      document.getElementById("btn-zram-restore").addEventListener("click", async () => {
+        await runAction(`sh "${MOD}/scripts/zram.sh" restore`);
+      });
+
+      document.getElementById("btn-disp-stock").addEventListener("click", async () => {
+        displayMode = "stock";
+        await saveConfig();
+        await runAction(`sh "${MOD}/scripts/display.sh" stock`);
+      });
+      document.getElementById("btn-disp-fhd").addEventListener("click", async () => {
+        displayMode = "fhd";
+        await saveConfig();
+        await runAction(`sh "${MOD}/scripts/display.sh" fhd`);
+      });
+
+      document.getElementById("btn-cpu-apply").addEventListener("click", async () => {
+        await saveConfig();
+        await runAction(`sh "${MOD}/scripts/cpu.sh" ${cpuProfile}`);
+      });
+      document.getElementById("btn-cpu-restore").addEventListener("click", async () => {
+        cpuProfile = "stock";
+        syncCpuChips();
+        await saveConfig();
+        await runAction(`sh "${MOD}/scripts/cpu.sh" restore`);
+      });
+
+      document.getElementById("btn-charge-start").addEventListener("click", async () => {
+        await saveConfig();
+        await runAction(`sh "${MOD}/scripts/charge-limit.sh" stop && sh "${MOD}/scripts/charge-limit.sh" start`);
+      });
+      document.getElementById("btn-charge-stop").addEventListener("click", async () => {
+        await runAction(`sh "${MOD}/scripts/charge-limit.sh" stop`);
+      });
+      document.getElementById("btn-charge-probe").addEventListener("click", async () => {
+        await runAction(`sh "${MOD}/scripts/charge-limit.sh" probe`);
+      });
+
+      document.getElementById("btn-debloat-apply-checked").addEventListener("click", async () => {
+        const checked = Array.from(document.querySelectorAll(".pkg-toggle:checked")).map((c) => c.dataset.pkg);
+        if (checked.length === 0) { appendLog("No apps checked."); return; }
+        const rec = `${MOD}/state/debloat-disabled.txt`;
+        const cmds = checked.map((p) => `pm disable-user --user 0 "${p}" >/dev/null 2>&1 && (grep -qx "${p}" "${rec}" 2>/dev/null || echo "${p}" >> "${rec}")`).join("; ");
+        await runAction(`${cmds}; sync; echo "[debloat] disabled ${checked.length} checked package(s)"`);
+        await loadDisabledPackages();
+      });
+      document.getElementById("btn-debloat-restore").addEventListener("click", async () => {
+        await runAction(`sh "${MOD}/scripts/debloat.sh" restore`);
+        await loadDisabledPackages();
+      });
+
+      loadConfig().then(() => Promise.all([refreshStatus(), refreshLog(), loadDisabledPackages()]));
+    })();
+  </script>
+</body>
+</html>

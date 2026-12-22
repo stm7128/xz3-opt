@@ -1,0 +1,25 @@
+# SoftBank carrier packages verified on 801SO.
+# All entries are reversible via `debloat.sh restore` (uses `pm disable-user --user 0`).
+# Kept commented out until you set ENABLE_DEBLOAT=1 in config.conf.
+
+# Disabled/verified candidates from 801SO launcher folders:
+# jp.softbank.carrierprofilesetting
+# jp.softbank.beginnerguide
+# jp.softbank.meiwakudenwablock
+# jp.co.softbank.mb.pim
+# jp.co.softbank.wispr.froyo
+# jp.softbank.mb.bhssimple
+# jp.softbank.mb.cbrl          # SoftBank wrapper launcher (AOSP com.android.cellbroadcastreceiver stays enabled)
+# jp.softbank.mb.dmb           # Disaster message board
+# jp.softbank.mobileid.installer
+# jp.softbank.mb.ichinaviclt
+
+# Other optional SoftBank packages (uncomment if unused):
+# jp.softbank.spkids.kidshome
+# jp.softbank.mb.passwordmanager
+# jp.softbank.mb.plusmessage
+# jp.softbank.mobileid.prefact
+# jp.softbank.mb.tdrl
+
+# Keep carrier overlays / telephony / tethering packages unless you know you don't need them:
+# (jp.softbank.tether.entitlement, jp.softbank.mb.xcap, *.overlay.softbank)

@@ -1,0 +1,18 @@
+# Google optional packages verified on 801SO (all commented out by default).
+# Uncomment ONLY packages you do not use.
+#
+# Discontinued / rarely used:
+# com.google.android.music
+# com.google.android.videos
+# com.google.android.apps.magazines
+# com.google.android.apps.tachyon
+# com.google.android.feedback
+#
+# Optional utilities / editors:
+# com.google.android.apps.docs
+# com.google.android.apps.docs.editors.docs
+# com.google.android.apps.docs.editors.sheets
+# com.google.android.apps.docs.editors.slides
+# com.google.android.apps.wellbeing
+# com.google.android.gms.location.history
+# com.google.android.marvin.talkback

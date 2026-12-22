@@ -1,0 +1,29 @@
+# Sony & 3rd-party preinstalled packages verified on 801SO (all commented out by default).
+# NOTE: One-seg TV (jp.co.fsi.fs1seg), Files (com.google.android.documentsui),
+# and Osaifu-Keitai (com.felicanetworks.*) are intentionally kept.
+#
+# Disabled/verified candidates from 801SO launcher folders:
+# com.sonymobile.scan3d
+# com.sonymobile.email
+# com.sonymobile.androidapp.cameraaddon.areffect
+# com.sonymobile.backgrounddefocus
+# com.mobileselect.kicker
+# com.mobileselect.somcprein
+# jp.co.optim.orusoxp00
+#
+# Facebook background services:
+# com.facebook.appmanager
+# com.facebook.services
+# com.facebook.system
+#
+# SwiftKey (keep if you use it as your keyboard):
+# com.touchtype.swiftkey
+# com.touchtype.swiftkey.res.overlay
+# com.swiftkey.swiftkeyconfigurator
+#
+# Other Sony / optional:
+# jp.sony.spot.sp
+# com.sonymobile.moviecreator
+# com.sonymobile.recallplaybackphotos
+# com.sonymobile.android.addoncamera.soundphoto
+# com.sonymobile.cpssupport
