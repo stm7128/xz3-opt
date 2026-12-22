@@ -8,6 +8,7 @@
 # jp.softbank.meiwakudenwablock
 # jp.co.softbank.mb.pim
 # jp.co.softbank.wispr.froyo
+# com.mobiroo.xgen             # App Pass
 # jp.softbank.mb.bhssimple
 # jp.softbank.mb.cbrl          # SoftBank wrapper launcher (AOSP com.android.cellbroadcastreceiver stays enabled)
 # jp.softbank.mb.dmb           # Disaster message board
