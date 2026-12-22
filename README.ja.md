@@ -14,6 +14,7 @@ Xperia XZ3（801SO / Android 10）向けの、**元に戻せる・安全な** AP
 | **不要アプリ整理** | `scripts/debloat.sh` | `pm disable-user --user 0` のみ使用（アンインストールしない）。WebUI から個別 ON/OFF 可。無効化したものだけ `state/debloat-disabled.txt` に記録し `restore` で復帰。 |
 | **解像度・DPI** | `scripts/display.sh` | QHD+（`1440x2880@560`）↔ FHD+（`1080x2160@420`）のワンタップ切替（`wm size reset` で復帰）。 |
 | **CPU 上限クロック** | `scripts/cpu.sh` | SDM845 向け `stock` / `balanced`（1516/2092 MHz） / `saver`（1228/1536 MHz）。再起動で自然復帰。 |
+| **システムフォント** | `scripts/font.sh` | `/sdcard/Fonts` や `/sdcard/Download` の `.ttf`/`.otf`/`.ttc` を Roboto / NotoSansCJK へ bind mount 適用（再起動不要・再起動で自動復帰）。 |
 | **温度・メモリ表示** | `scripts/telemetry.sh` | WebUI の Status カードに RAM / zram / 電池温度 / CPU 温度・上限 / 解像度を表示。 |
 
 ## 使い方

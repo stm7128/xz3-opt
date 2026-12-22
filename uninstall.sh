@@ -10,6 +10,7 @@ log "=== xz3-opt uninstall.sh ==="
 sh "$MODDIR/scripts/charge-limit.sh" stop
 sh "$MODDIR/scripts/zram.sh" restore
 sh "$MODDIR/scripts/cpu.sh" restore
+sh "$MODDIR/scripts/font.sh" restore
 sh "$MODDIR/scripts/display.sh" stock
 
 if [ -s "$STATE_DIR/debloat-disabled.txt" ]; then

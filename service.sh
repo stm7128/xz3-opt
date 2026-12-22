@@ -27,4 +27,11 @@ if [ "${CPU_PROFILE:-stock}" != "stock" ]; then
     sh "$MODDIR/scripts/cpu.sh" apply
 fi
 
+if [ -n "${FONT_LATIN_PATH:-}" ]; then
+    sh "$MODDIR/scripts/font.sh" apply-latin "$FONT_LATIN_PATH"
+fi
+if [ -n "${FONT_JP_PATH:-}" ]; then
+    sh "$MODDIR/scripts/font.sh" apply-jp "$FONT_JP_PATH"
+fi
+
 log "=== xz3-opt service.sh done ==="

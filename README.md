@@ -12,6 +12,7 @@ Safe, reversible APatch module with a zero-dependency offline WebUI for **Sony X
 | **Charging limit** | `scripts/charge-limit.sh` | Pause charging at target % (default `80%`) and resume at hysteresis % (default `75%`). Auto-probes writable nodes (`input_suspend`, `charging_enabled`, `smart_charging_interruption`) and restores charging on stop/uninstall via `trap`. |
 | **Display resolution** | `scripts/display.sh` | One-tap toggle between QHD+ (`1440x2880 @ 560 dpi`) and FHD+ (`1080x2160 @ 420 dpi`). Resettable anytime (`wm size reset` / `wm density reset`). |
 | **CPU max clock** | `scripts/cpu.sh` | SDM845 profiles: `stock` (`1.77 / 2.80 GHz`), `balanced` (`1.52 / 2.09 GHz`), `saver` (`1.23 / 1.54 GHz`). Automatically resets on reboot. |
+| **System font** | `scripts/font.sh` | Bind-mounts user-selected `.ttf`/`.otf`/`.ttc` fonts from `/sdcard/Fonts` or `/sdcard/Download` over Roboto / NotoSansCJK (no reboot required, resets on reboot). |
 | **Reversible debloat** | `scripts/debloat.sh` | Uses `pm disable-user --user 0` only (never uninstalls). Per-app WebUI toggles with impact notes (48 verified 801SO/optional apps), recording disabled packages in `state/debloat-disabled.txt` for `restore`. |
 | **Live telemetry** | `scripts/telemetry.sh` | Displays free/total RAM, zram usage, battery % and temperature, CPU temperature and max clocks, display mode, and charging-limit state in the WebUI. |
 

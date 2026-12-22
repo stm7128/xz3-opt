@@ -289,6 +289,29 @@
       <div class="hint">再起動すると自動で Stock に戻ります（temproot 運用向け）。</div>
     </section>
 
+    <!-- System Font -->
+    <section class="card">
+      <div class="row">
+        <div class="section-label">System Font</div>
+        <button class="small" id="btn-font-scan">Scan</button>
+      </div>
+      <label class="field">英字フォント（Roboto）
+        <select id="font-latin">
+          <option value="">（変更しない）</option>
+        </select>
+      </label>
+      <label class="field">日本語フォント（NotoSansCJK）
+        <select id="font-jp">
+          <option value="">（変更しない）</option>
+        </select>
+      </label>
+      <div class="btn-row">
+        <button class="primary" id="btn-font-apply">Save &amp; Apply</button>
+        <button id="btn-font-restore">Restore</button>
+      </div>
+      <div class="hint"><code>/sdcard/Fonts</code> または <code>/sdcard/Download</code> の <code>.ttf</code> / <code>.otf</code> / <code>.ttc</code> を bind mount で適用します（再起動で元に戻ります）。開き直したアプリから反映されます。</div>
+    </section>
+
     <!-- Charge Limit -->
     <section class="card">
       <div class="row">
@@ -351,6 +374,12 @@
       let cbSeq = 0;
       let cpuProfile = "stock";
       let displayMode = "stock";
+      let fontLatinPath = "";
+      let fontJpPath = "";
+
+      function shQuote(s) {
+        return "'" + String(s || "").replace(/'/g, "'\\''") + "'";
+      }
 
       const PKGS = [
         { group: "SoftBank", items: [
@@ -482,6 +511,8 @@
           "ENABLE_DEBLOAT=" + (document.getElementById("en-debloat").checked ? "1" : "0"),
           "DISPLAY_MODE=" + displayMode,
           "CPU_PROFILE=" + cpuProfile,
+          "FONT_LATIN_PATH=" + shQuote(fontLatinPath),
+          "FONT_JP_PATH=" + shQuote(fontJpPath),
         ].join("\n") + "\n";
       }
 
@@ -596,6 +627,8 @@
         if (map.ENABLE_DEBLOAT !== undefined) document.getElementById("en-debloat").checked = map.ENABLE_DEBLOAT === "1";
         if (map.DISPLAY_MODE) displayMode = map.DISPLAY_MODE;
         if (map.CPU_PROFILE) cpuProfile = map.CPU_PROFILE;
+        if (map.FONT_LATIN_PATH) fontLatinPath = map.FONT_LATIN_PATH.replace(/^'(.*)'$/, "$1");
+        if (map.FONT_JP_PATH) fontJpPath = map.FONT_JP_PATH.replace(/^'(.*)'$/, "$1");
         syncRangeLabels();
         syncZramChips();
         syncCpuChips();
@@ -704,6 +737,65 @@
         await runAction(`sh "${MOD}/scripts/charge-limit.sh" probe`);
       });
 
+      function fillFontSelect(id, paths, selected) {
+        const sel = document.getElementById(id);
+        sel.innerHTML = "";
+        const def = document.createElement("option");
+        def.value = "";
+        def.textContent = "（変更しない）";
+        sel.appendChild(def);
+        paths.forEach((p) => {
+          const opt = document.createElement("option");
+          opt.value = p;
+          const parts = p.split("/");
+          opt.textContent = parts[parts.length - 1] + " (" + parts.slice(-2, -1).join("/") + ")";
+          if (p === selected) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        if (selected && !paths.includes(selected)) {
+          const opt = document.createElement("option");
+          opt.value = selected;
+          opt.textContent = selected + " (保存済み)";
+          opt.selected = true;
+          sel.appendChild(opt);
+        }
+      }
+
+      async function scanFonts() {
+        let paths = [];
+        if (hasKsu) {
+          const r = await exec(`sh "${MOD}/scripts/font.sh" list`);
+          paths = (r.stdout || "").split("\n").map((s) => s.trim()).filter(Boolean);
+        } else {
+          paths = ["/sdcard/Fonts/Inter-Regular.ttf", "/sdcard/Fonts/NotoSansJP-Regular.otf"];
+        }
+        fillFontSelect("font-latin", paths, fontLatinPath);
+        fillFontSelect("font-jp", paths, fontJpPath);
+      }
+
+      document.getElementById("btn-font-scan").addEventListener("click", async () => {
+        await scanFonts();
+        appendLog("[font] font list refreshed.");
+      });
+      document.getElementById("btn-font-apply").addEventListener("click", async () => {
+        fontLatinPath = document.getElementById("font-latin").value;
+        fontJpPath = document.getElementById("font-jp").value;
+        await saveConfig();
+        const cmds = [];
+        if (fontLatinPath) cmds.push(`sh "${MOD}/scripts/font.sh" apply-latin ${shQuote(fontLatinPath)}`);
+        if (fontJpPath) cmds.push(`sh "${MOD}/scripts/font.sh" apply-jp ${shQuote(fontJpPath)}`);
+        if (cmds.length === 0) { appendLog("[font] no font selected."); return; }
+        await runAction(cmds.join(" && "));
+      });
+      document.getElementById("btn-font-restore").addEventListener("click", async () => {
+        fontLatinPath = "";
+        fontJpPath = "";
+        document.getElementById("font-latin").value = "";
+        document.getElementById("font-jp").value = "";
+        await saveConfig();
+        await runAction(`sh "${MOD}/scripts/font.sh" restore`);
+      });
+
       document.getElementById("btn-debloat-apply-checked").addEventListener("click", async () => {
         const checked = Array.from(document.querySelectorAll(".pkg-toggle:checked")).map((c) => c.dataset.pkg);
         if (checked.length === 0) { appendLog("No apps checked."); return; }
@@ -717,7 +809,7 @@
         await loadDisabledPackages();
       });
 
-      loadConfig().then(() => Promise.all([refreshStatus(), refreshLog(), loadDisabledPackages()]));
+      loadConfig().then(() => Promise.all([refreshStatus(), refreshLog(), loadDisabledPackages(), scanFonts()]));
     })();
   </script>
 </body>
