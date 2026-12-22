@@ -349,6 +349,54 @@
       <div class="hint">再起動すると自動で Stock に戻ります（temproot 運用向け）。</div>
     </section>
 
+    <!-- NeoZygisk + LSPosed / Vector (PC-free) -->
+    <section class="card">
+      <div class="row">
+        <div class="section-label">NeoZygisk + LSPosed / Vector</div>
+        <span class="badge" id="zx-badge">-</span>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <span class="stat-k">NeoZygisk</span>
+          <span class="stat-v" id="zx-neo">-</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-k">Framework</span>
+          <span class="stat-v" id="zx-fw">-</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-k">Zygisk SO</span>
+          <span class="stat-v" id="zx-so">-</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-k">Manager APK</span>
+          <span class="stat-v" id="zx-mgr">-</span>
+        </div>
+      </div>
+      <label class="field">公式リリースから導入（端末が直接 GitHub から取得 / 再配布なし）
+        <div class="btn-row">
+          <button type="button" id="btn-zx-fetch-neo">Install NeoZygisk</button>
+          <button type="button" class="primary" id="btn-zx-fetch-lsp">Install LSPosed</button>
+          <button type="button" id="btn-zx-fetch-vec">Install Vector</button>
+        </div>
+      </label>
+      <label class="field">端末内の ZIP から導入（/sdcard/Download 等）
+        <div class="row">
+          <select id="zx-zip-sel" style="flex:1">
+            <option value="">（スキャンしてください）</option>
+          </select>
+          <button type="button" class="small" id="btn-zx-scan" style="height:36px">Scan</button>
+          <button type="button" class="small primary" id="btn-zx-inst-zip" style="height:36px">Install</button>
+        </div>
+      </label>
+      <div class="btn-row">
+        <button type="button" class="primary" id="btn-zx-start">Start (Soft Reboot)</button>
+        <button type="button" id="btn-zx-stop">Stop</button>
+        <button type="button" id="btn-zx-mgr">Install Manager</button>
+      </div>
+      <div class="hint">LSPosed v1.11.0 推奨（Android 10 で「有効化済み」表示・通知対応）。APK の導入は <strong>Start 前</strong> に済ませてください。ソフトリブート前にはフォント bind-mount を自動で解除します。</div>
+    </section>
+
     <!-- System Font -->
     <section class="card">
       <div class="row">
@@ -766,7 +814,97 @@
         });
       });
 
-      document.getElementById("btn-refresh").addEventListener("click", () => { refreshStatus(); refreshLog(); loadDisabledPackages(); });
+      async function refreshZygisk() {
+        if (!hasKsu) {
+          document.getElementById("zx-neo").textContent = "v2.4 (demo)";
+          document.getElementById("zx-fw").textContent = "LSPosed v1.11.0";
+          document.getElementById("zx-so").textContent = "OK";
+          document.getElementById("zx-mgr").textContent = "Installed";
+          setBadge("zx-badge", "Running", "ok");
+          return;
+        }
+        const r = await exec(`sh "${MOD}/scripts/zygisk-vector.sh" info`);
+        const m = {};
+        (r.stdout || "").split("\n").forEach((line) => {
+          const i = line.indexOf("=");
+          if (i > 0) m[line.slice(0, i)] = line.slice(i + 1).trim();
+        });
+        document.getElementById("zx-neo").textContent = m.neozygisk_installed === "1" ? (m.neozygisk_version || "Installed") : "未導入";
+        const fwLabel = m.framework === "lsposed" ? "LSPosed" : m.framework === "vector" ? "Vector" : "";
+        document.getElementById("zx-fw").textContent = m.framework_installed === "1" ? `${fwLabel} ${m.framework_version || ""}`.trim() : "未導入";
+        document.getElementById("zx-so").textContent = m.framework_installed === "1" ? (m.framework_zygisk_ok === "1" ? "OK" : "要再導入") : "-";
+        document.getElementById("zx-mgr").textContent = m.manager_installed === "1" ? "Installed" : "未導入";
+        if (m.daemons_running === "1") {
+          setBadge("zx-badge", "Running", "ok");
+        } else if (m.neozygisk_installed === "1" && m.framework_installed === "1") {
+          setBadge("zx-badge", m.framework_zygisk_ok === "1" ? "Ready" : "Broken", m.framework_zygisk_ok === "1" ? "warn" : "");
+        } else {
+          setBadge("zx-badge", "Not Installed", "");
+        }
+      }
+
+      async function scanZygiskZips() {
+        const sel = document.getElementById("zx-zip-sel");
+        sel.innerHTML = "";
+        let list = [];
+        if (hasKsu) {
+          const r = await exec(`sh "${MOD}/scripts/zygisk-vector.sh" list-zips`);
+          list = (r.stdout || "").split("\n").map((s) => s.trim()).filter(Boolean);
+        } else {
+          list = ["/sdcard/Download/NeoZygisk-v2.4-289-release.zip", "/sdcard/Download/LSPosed-v1.11.0-7209-zygisk-release.zip"];
+        }
+        if (list.length === 0) {
+          const opt = document.createElement("option");
+          opt.value = "";
+          opt.textContent = "（ZIP が見つかりません）";
+          sel.appendChild(opt);
+          return;
+        }
+        list.forEach((p) => {
+          const opt = document.createElement("option");
+          opt.value = p;
+          const parts = p.split("/");
+          opt.textContent = parts[parts.length - 1] + " (" + parts.slice(-2, -1).join("/") + ")";
+          sel.appendChild(opt);
+        });
+      }
+
+      document.getElementById("btn-zx-fetch-neo").addEventListener("click", async () => {
+        await runAction(`sh "${MOD}/scripts/zygisk-vector.sh" fetch-install neozygisk`);
+        await refreshZygisk();
+      });
+      document.getElementById("btn-zx-fetch-lsp").addEventListener("click", async () => {
+        await runAction(`sh "${MOD}/scripts/zygisk-vector.sh" fetch-install lsposed`);
+        await refreshZygisk();
+      });
+      document.getElementById("btn-zx-fetch-vec").addEventListener("click", async () => {
+        await runAction(`sh "${MOD}/scripts/zygisk-vector.sh" fetch-install vector`);
+        await refreshZygisk();
+      });
+      document.getElementById("btn-zx-scan").addEventListener("click", async () => {
+        await scanZygiskZips();
+        appendLog("[zygisk-xposed] zip list refreshed.");
+      });
+      document.getElementById("btn-zx-inst-zip").addEventListener("click", async () => {
+        const zip = document.getElementById("zx-zip-sel").value;
+        if (!zip) { appendLog("[zygisk-xposed] ZIP を選択してください。"); return; }
+        await runAction(`sh "${MOD}/scripts/zygisk-vector.sh" install-zip ${shQuote(zip)}`);
+        await refreshZygisk();
+      });
+      document.getElementById("btn-zx-start").addEventListener("click", async () => {
+        await runAction(`sh "${MOD}/scripts/zygisk-vector.sh" start`);
+        setTimeout(refreshZygisk, 2000);
+      });
+      document.getElementById("btn-zx-stop").addEventListener("click", async () => {
+        await runAction(`sh "${MOD}/scripts/zygisk-vector.sh" stop`);
+        await refreshZygisk();
+      });
+      document.getElementById("btn-zx-mgr").addEventListener("click", async () => {
+        await runAction(`sh "${MOD}/scripts/zygisk-vector.sh" install-manager`);
+        await refreshZygisk();
+      });
+
+      document.getElementById("btn-refresh").addEventListener("click", () => { refreshStatus(); refreshLog(); loadDisabledPackages(); refreshZygisk(); });
       document.getElementById("btn-log-refresh").addEventListener("click", refreshLog);
       document.getElementById("btn-log-clear").addEventListener("click", async () => {
         if (hasKsu) await exec(`: > "${MOD}/logs/xz3-opt.log"`);
@@ -1004,7 +1142,7 @@
         await loadDisabledPackages();
       });
 
-      loadConfig().then(() => Promise.all([refreshStatus(), refreshLog(), loadDisabledPackages(), scanFonts()]));
+      loadConfig().then(() => Promise.all([refreshStatus(), refreshLog(), loadDisabledPackages(), scanFonts(), refreshZygisk(), scanZygiskZips()]));
     })();
   </script>
 </body>

@@ -70,6 +70,173 @@ unmount_fonts_if_needed() {
     done
 }
 
+read_prop() {
+    file="$1"
+    key="$2"
+    [ -f "$file" ] || return 0
+    grep "^${key}=" "$file" 2>/dev/null | head -n 1 | cut -d= -f2-
+}
+
+http_get_text() {
+    url="$1"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL -H "User-Agent: xz3-opt" "$url" 2>/dev/null
+    elif [ -x /data/adb/ap/bin/busybox ]; then
+        /data/adb/ap/bin/busybox wget -qO- "$url" 2>/dev/null
+    elif command -v wget >/dev/null 2>&1; then
+        wget -qO- "$url" 2>/dev/null
+    else
+        return 1
+    fi
+}
+
+http_download() {
+    url="$1"
+    out="$2"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fL -H "User-Agent: xz3-opt" -o "$out" "$url"
+    elif [ -x /data/adb/ap/bin/busybox ]; then
+        /data/adb/ap/bin/busybox wget -O "$out" "$url"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -O "$out" "$url"
+    else
+        log "ERROR: neither curl nor wget is available"
+        return 1
+    fi
+}
+
+cmd_info() {
+    detect_framework
+    neo_inst=0; neo_ver=""
+    if [ -d "$MOD_ZYGISK" ]; then
+        neo_inst=1
+        neo_ver=$(read_prop "$MOD_ZYGISK/module.prop" version)
+    elif [ -d "$UPD_ZYGISK" ]; then
+        neo_inst=1
+        neo_ver="$(read_prop "$UPD_ZYGISK/module.prop" version) (pending)"
+    fi
+
+    fw_inst=0; fw_ver=""; fw_zygisk_ok=0; mgr_inst=0
+    if [ -n "$FW_KIND" ]; then
+        if [ -d "$FW_MOD" ]; then
+            fw_inst=1
+            fw_ver=$(read_prop "$FW_MOD/module.prop" version)
+            [ -d "$FW_MOD/zygisk" ] && fw_zygisk_ok=1
+        elif [ -d "$FW_UPD" ]; then
+            fw_inst=1
+            fw_ver="$(read_prop "$FW_UPD/module.prop" version) (pending)"
+            [ -d "$FW_UPD/zygisk" ] && fw_zygisk_ok=1
+        fi
+    fi
+
+    running=0
+    if ps -A -o NAME 2>/dev/null | grep -qE "zygisk-ptrace|zygiskd" && \
+       ps -A -o NAME 2>/dev/null | grep -qE "^(lspd|vectord)$"; then
+        running=1
+    fi
+
+    if [ "$FW_KIND" = "lsposed" ]; then
+        pm path org.lsposed.manager >/dev/null 2>&1 && mgr_inst=1
+    elif [ "$FW_KIND" = "vector" ]; then
+        pm path org.matrix.vector.manager >/dev/null 2>&1 && mgr_inst=1
+    fi
+
+    echo "neozygisk_installed=$neo_inst"
+    echo "neozygisk_version=$neo_ver"
+    echo "framework=${FW_KIND:-none}"
+    echo "framework_installed=$fw_inst"
+    echo "framework_version=$fw_ver"
+    echo "framework_zygisk_ok=$fw_zygisk_ok"
+    echo "daemons_running=$running"
+    echo "manager_installed=$mgr_inst"
+}
+
+cmd_list_zips() {
+    for dir in /sdcard/Download /data/local/tmp; do
+        [ -d "$dir" ] || continue
+        for f in "$dir"/*.zip; do
+            [ -f "$f" ] || continue
+            base=$(basename "$f")
+            case "$base" in
+                *[Zz]ygisk*|*[Ll][Ss][Pp]osed*|*[Vv]ector*|*[Rr]e[Zz]ygisk*)
+                    echo "$f"
+                    ;;
+            esac
+        done
+    done
+}
+
+cmd_install_zip() {
+    require_root
+    zip="$1"
+    if [ -z "$zip" ] || [ ! -f "$zip" ]; then
+        log "ERROR: zip file not found: $zip"
+        exit 1
+    fi
+    if [ ! -x /data/adb/apd ]; then
+        log "ERROR: /data/adb/apd not found (APatch required)"
+        exit 1
+    fi
+    log "installing module zip: $zip"
+    /data/adb/apd module install "$zip" || exit 1
+    promote_if_pending "zygisksu" "$UPD_ZYGISK" "$MOD_ZYGISK"
+    promote_if_pending "zygisk_lsposed" "$UPD_LSPOSED" "$MOD_LSPOSED"
+    promote_if_pending "zygisk_vector" "$UPD_VECTOR" "$MOD_VECTOR"
+    log "install complete."
+}
+
+cmd_fetch_install() {
+    require_root
+    target="$1"
+    case "$target" in
+        neozygisk)
+            api="https://api.github.com/repos/JingMatrix/NeoZygisk/releases/latest"
+            match='release\.zip$'
+            out="/data/local/tmp/NeoZygisk-latest.zip"
+            ;;
+        lsposed)
+            api="https://api.github.com/repos/JingMatrix/LSPosed/releases/latest"
+            match='zygisk-release\.zip$'
+            out="/data/local/tmp/LSPosed-latest.zip"
+            ;;
+        vector)
+            api="https://api.github.com/repos/JingMatrix/Vector/releases/latest"
+            match='Release\.zip$'
+            out="/data/local/tmp/Vector-latest.zip"
+            ;;
+        *)
+            log "ERROR: unknown target '$target' (expected: neozygisk | lsposed | vector)"
+            exit 1
+            ;;
+    esac
+
+    log "fetching latest release metadata for $target..."
+    json=$(http_get_text "$api")
+    if [ -z "$json" ]; then
+        log "ERROR: failed to query GitHub API ($api)"
+        exit 1
+    fi
+    url=$(printf '%s\n' "$json" | grep -oE '"browser_download_url":[[:space:]]*"[^"]+"' | sed -E 's/.*"([^"]+)"$/\1/' | grep -iE "$match" | head -n 1)
+    if [ -z "$url" ]; then
+        # Fallback: first .zip asset
+        url=$(printf '%s\n' "$json" | grep -oE '"browser_download_url":[[:space:]]*"[^"]+\.zip"' | sed -E 's/.*"([^"]+)"$/\1/' | head -n 1)
+    fi
+    if [ -z "$url" ]; then
+        log "ERROR: no matching zip asset found in latest release of $target"
+        exit 1
+    fi
+
+    log "downloading: $url"
+    rm -f "$out"
+    if ! http_download "$url" "$out"; then
+        rm -f "$out"
+        log "ERROR: download failed"
+        exit 1
+    fi
+    cmd_install_zip "$out"
+    rm -f "$out"
+}
+
 cmd_status() {
     detect_framework
     echo "=== Framework ==="
@@ -178,9 +345,13 @@ case "${1:-status}" in
     start)           cmd_start ;;
     stop)            cmd_stop ;;
     status)          cmd_status ;;
+    info)            cmd_info ;;
+    list-zips)       cmd_list_zips ;;
+    install-zip)     cmd_install_zip "$2" ;;
+    fetch-install)   cmd_fetch_install "$2" ;;
     install-manager) cmd_install_manager ;;
     *)
-        echo "Usage: $0 {start|stop|status|install-manager}"
+        echo "Usage: $0 {start|stop|status|info|list-zips|install-zip <zip>|fetch-install <neozygisk|lsposed|vector>|install-manager}"
         exit 1
         ;;
 esac
