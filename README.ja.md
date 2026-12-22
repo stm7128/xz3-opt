@@ -41,4 +41,3 @@ sh /data/adb/modules/xz3-opt/scripts/charge-limit.sh probe
 - **zram / 充電制限**：再起動で自動的に元に戻ります。手動で戻す場合は `zram.sh restore` / `charge-limit.sh stop` を実行してください。
 - **debloat**：`pm disable-user` は `/data` に保存されるため**再起動をまたいで残ります**。元に戻す場合は `sh scripts/debloat.sh restore` を実行してください（モジュール削除時は `uninstall.sh` も復元を試みます）。
 - **ログ・状態**：すべてモジュール内の `logs/xz3-opt.log` と `state/` に保存されます。
-- このモジュールは SELinux 無効化や認証・検知回避などの機能を含みません。

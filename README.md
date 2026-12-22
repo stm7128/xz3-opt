@@ -29,7 +29,6 @@ Safe, reversible APatch module with a zero-dependency offline WebUI for **Sony X
 - **zram / charging limit / CPU profiles** reset automatically on reboot.
 - **Debloat** and **display resolution** persist in Android state across reboots; use **Restore All** / **QHD+** (or `uninstall.sh`) to revert.
 - Under `temproot`, installing via `apd module install` stages files under `/data/adb/modules_update/xz3-opt/` awaiting reboot; copy them into `/data/adb/modules/xz3-opt/` (and remove `update`) to activate immediately in the current session.
-- This module does not disable SELinux or bypass security/attestation mechanisms.
 
 ## License
 
