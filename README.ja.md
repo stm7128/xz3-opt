@@ -1,5 +1,7 @@
 # XZ3 Optimizer (`xz3-opt`)
 
+[English README](README.md)
+
 Xperia XZ3（801SO / Android 10）向けの、**元に戻せる・安全な** APatch モジュール雛形です。
 `temproot` 運用でも使えるよう、APatch Manager の **Action ボタン**（`action.sh`）からの手動適用を主経路にしています。
 
