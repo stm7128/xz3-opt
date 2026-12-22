@@ -296,6 +296,23 @@
         <div class="section-label">System Font</div>
         <button class="small" id="btn-font-scan">Scan</button>
       </div>
+      <div class="btn-row">
+        <button id="btn-font-pick">Pick Local File (.ttf/.otf/.ttc)</button>
+        <input type="file" id="font-file-input" accept=".ttf,.otf,.ttc,font/ttf,font/otf,application/octet-stream" style="display:none" />
+      </div>
+      <label class="field">Google Fonts 名でダウンロード
+        <div class="row">
+          <input type="text" id="font-google-name" placeholder="例: Inter, Noto Sans JP" style="flex:1;padding:8px 10px;border-radius:4px;border:1px solid #3d3d3d;background:var(--log-bg);color:var(--text);font-size:13px;" />
+          <button class="small primary" id="btn-font-fetch" style="height:36px;padding:0 12px;">Download</button>
+        </div>
+      </label>
+      <div class="chips" id="gfont-chips">
+        <button class="chip" type="button" data-font="Inter">Inter</button>
+        <button class="chip" type="button" data-font="Noto Sans JP">Noto Sans JP</button>
+        <button class="chip" type="button" data-font="M PLUS Rounded 1c">M PLUS Rounded 1c</button>
+        <button class="chip" type="button" data-font="Zen Kaku Gothic New">Zen Kaku Gothic New</button>
+        <button class="chip" type="button" data-font="Roboto Mono">Roboto Mono</button>
+      </div>
       <label class="field">英字フォント（Roboto）
         <select id="font-latin">
           <option value="">（変更しない）</option>
@@ -310,7 +327,7 @@
         <button class="primary" id="btn-font-apply">Save &amp; Apply</button>
         <button id="btn-font-restore">Restore</button>
       </div>
-      <div class="hint"><code>/sdcard/Fonts</code> または <code>/sdcard/Download</code> の <code>.ttf</code> / <code>.otf</code> / <code>.ttc</code> を bind mount で適用します（再起動で元に戻ります）。開き直したアプリから反映されます。</div>
+      <div class="hint">ピッカー追加や Google Fonts 取得したファイルは <code>/sdcard/Fonts/</code> に保存され、bind mount で適用されます（再起動で元に戻ります）。開き直したアプリから反映されます。</div>
     </section>
 
     <!-- Charge Limit -->
@@ -777,6 +794,79 @@
       document.getElementById("btn-font-scan").addEventListener("click", async () => {
         await scanFonts();
         appendLog("[font] font list refreshed.");
+      });
+
+      document.querySelectorAll("#gfont-chips .chip").forEach((c) => {
+        c.addEventListener("click", () => {
+          document.getElementById("font-google-name").value = c.dataset.font;
+        });
+      });
+
+      document.getElementById("btn-font-fetch").addEventListener("click", async () => {
+        const family = document.getElementById("font-google-name").value.trim();
+        if (!family) { appendLog("[font] Google Fonts の名前を入力してください。"); return; }
+        appendLog(`[font] downloading ${family} from Google Fonts...`);
+        const r = await exec(`sh "${MOD}/scripts/font.sh" fetch-google ${shQuote(family)}`);
+        appendLog((r.stdout || "") + (r.stderr ? "\n" + r.stderr : ""));
+        const m = (r.stdout || "").match(/^SAVED=(.+)$/m);
+        if (m) {
+          const savedPath = m[1].trim();
+          const isJp = /jp|cjk|gothic|mincho|m plus|zen |kosugi|sawarabi|biz ud/i.test(family);
+          if (isJp) fontJpPath = savedPath;
+          else fontLatinPath = savedPath;
+          await scanFonts();
+        }
+      });
+
+      document.getElementById("btn-font-pick").addEventListener("click", () => {
+        document.getElementById("font-file-input").click();
+      });
+
+      document.getElementById("font-file-input").addEventListener("change", async (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, "_");
+        if (!/\.(ttf|otf|ttc)$/i.test(safeName)) {
+          appendLog("[font] .ttf / .otf / .ttc ファイルを選択してください。");
+          ev.target.value = "";
+          return;
+        }
+        if (!hasKsu) {
+          appendLog(`[demo] picked ${safeName} (${file.size} bytes)`);
+          ev.target.value = "";
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = async () => {
+          const dataUrl = String(reader.result || "");
+          const comma = dataUrl.indexOf(",");
+          const b64 = comma >= 0 ? dataUrl.slice(comma + 1) : "";
+          const dst = `/sdcard/Fonts/${safeName}`;
+          const tmp = `${dst}.tmp`;
+          await exec(`mkdir -p /sdcard/Fonts && rm -f ${shQuote(tmp)}`);
+          const chunkSize = 32768;
+          const total = Math.ceil(b64.length / chunkSize);
+          for (let i = 0; i < total; i++) {
+            const chunk = b64.slice(i * chunkSize, (i + 1) * chunkSize);
+            const r = await exec(`printf '%s' '${chunk}' | base64 -d >> ${shQuote(tmp)}`);
+            if (r.errno !== 0) {
+              await exec(`rm -f ${shQuote(tmp)}`);
+              appendLog(`[font] failed writing chunk ${i + 1}/${total}`);
+              return;
+            }
+            if (i % 8 === 0 || i === total - 1) {
+              appendLog(`[font] copying ${safeName}... ${i + 1}/${total}`);
+            }
+          }
+          await exec(`mv -f ${shQuote(tmp)} ${shQuote(dst)}`);
+          appendLog(`[font] saved: ${dst} (${file.size} bytes)`);
+          const isJp = /jp|cjk|gothic|mincho|noto|zen|mplus/i.test(safeName);
+          if (isJp) fontJpPath = dst;
+          else fontLatinPath = dst;
+          await scanFonts();
+          ev.target.value = "";
+        };
+        reader.readAsDataURL(file);
       });
       document.getElementById("btn-font-apply").addEventListener("click", async () => {
         fontLatinPath = document.getElementById("font-latin").value;

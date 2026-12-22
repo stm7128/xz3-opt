@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # Safe, reversible system font changer using bind mounts (works immediately under temproot).
 # Scans /sdcard/Fonts, /sdcard/Download, and $MODDIR/fonts for .ttf / .otf / .ttc files.
-# Usage: font.sh {list|apply-latin <path>|apply-jp <path>|restore|status}
+# Usage: font.sh {list|apply-latin <path>|apply-jp <path>|fetch-google <family>|restore|status}
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 MODDIR="${MODDIR:-$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)}"
@@ -138,6 +138,80 @@ cmd_restore() {
     log "[font] restore complete (unmounted: $count). Reopen apps to see default fonts."
 }
 
+cmd_fetch_google() {
+    family="$1"
+    if [ -z "$family" ]; then
+        log "[font] missing Google Fonts family name."
+        return 1
+    fi
+    # Encode spaces as '+' for css2 API and build safe local filename
+    encoded="$(printf '%s' "$family" | sed 's/  */+/g; s/[^A-Za-z0-9+._-]//g')"
+    safe_name="$(printf '%s' "$family" | sed 's/  */_/g; s/[^A-Za-z0-9._-]//g')"
+    if [ -z "$encoded" ] || [ -z "$safe_name" ]; then
+        log "[font] invalid family name: $family"
+        return 1
+    fi
+    css_url="https://fonts.googleapis.com/css2?family=${encoded}&display=swap"
+    log "[font] fetching Google Fonts metadata: $family"
+
+    css=""
+    if command -v curl >/dev/null 2>&1; then
+        css="$(curl -fsSL -A "Mozilla/4.0" --max-time 20 "$css_url" 2>/dev/null || true)"
+    elif command -v wget >/dev/null 2>&1; then
+        css="$(wget -qO- -U "Mozilla/4.0" "$css_url" 2>/dev/null || true)"
+    else
+        log "[font] neither curl nor wget is available."
+        return 1
+    fi
+
+    if [ -z "$css" ]; then
+        log "[font] failed to fetch CSS (check network or font family name)."
+        return 1
+    fi
+
+    font_url="$(printf '%s\n' "$css" | sed -n 's/.*url(\(https:\/\/fonts\.gstatic\.com\/[^)]*\)).*/\1/p' | head -n 1)"
+    if [ -z "$font_url" ]; then
+        log "[font] no downloadable font URL found for '$family'."
+        return 1
+    fi
+
+    ext="ttf"
+    case "$font_url" in
+        *.otf|*.OTF) ext="otf" ;;
+        *.ttc|*.TTC) ext="ttc" ;;
+    esac
+
+    mkdir -p /sdcard/Fonts 2>/dev/null || true
+    dst="/sdcard/Fonts/${safe_name}.${ext}"
+    tmp="${dst}.tmp"
+    rm -f "$tmp"
+
+    log "[font] downloading -> $dst"
+    ok=0
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --max-time 45 "$font_url" -o "$tmp" 2>/dev/null && ok=1
+    else
+        wget -qO "$tmp" "$font_url" 2>/dev/null && ok=1
+    fi
+
+    if [ "$ok" -ne 1 ] || [ ! -s "$tmp" ]; then
+        rm -f "$tmp"
+        log "[font] download failed."
+        return 1
+    fi
+
+    size="$(wc -c < "$tmp" | tr -d ' ')"
+    if ! is_uint "$size" || [ "$size" -lt 4096 ]; then
+        rm -f "$tmp"
+        log "[font] downloaded file too small (${size} bytes); aborting."
+        return 1
+    fi
+
+    mv -f "$tmp" "$dst"
+    log "[font] saved: $dst (${size} bytes)"
+    echo "SAVED=$dst"
+}
+
 cmd_status() {
     latin="$(cat "$STATE_DIR/font-latin.txt" 2>/dev/null || echo 'default')"
     jp="$(cat "$STATE_DIR/font-jp.txt" 2>/dev/null || echo 'default')"
@@ -145,13 +219,14 @@ cmd_status() {
 }
 
 case "${1:-status}" in
-    list)        cmd_list ;;
-    apply-latin) cmd_apply_latin "${2:-}" ;;
-    apply-jp)    cmd_apply_jp "${2:-}" ;;
-    restore)     cmd_restore ;;
-    status)      cmd_status ;;
+    list)         cmd_list ;;
+    apply-latin)  cmd_apply_latin "${2:-}" ;;
+    apply-jp)     cmd_apply_jp "${2:-}" ;;
+    fetch-google) cmd_fetch_google "${2:-}" ;;
+    restore)      cmd_restore ;;
+    status)       cmd_status ;;
     *)
-        echo "Usage: $0 {list|apply-latin <file>|apply-jp <file>|restore|status}" >&2
+        echo "Usage: $0 {list|apply-latin <file>|apply-jp <file>|fetch-google <family>|restore|status}" >&2
         exit 1
         ;;
 esac
