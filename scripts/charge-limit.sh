@@ -137,6 +137,7 @@ cmd_daemon() {
 
     save_backup
     echo "$$" > "$PID_FILE"
+    echo -1000 > "/proc/$$/oom_score_adj" 2>/dev/null || true
     trap 'restore_charging; rm -f "$PID_FILE"; exit 0' INT TERM EXIT
 
     paused=0

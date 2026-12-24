@@ -318,11 +318,11 @@ cmd_start() {
     sleep 3
 
     # 3. Single soft reboot so zygote64 gets attached and daemon injects cleanly.
+    #    MUST run via setsid detached from caller (e.g. APatch WebUI / window.ksu.exec),
+    #    otherwise `stop` kills the caller process group before `start` can run!
     #    Avoid repeated back-to-back soft reboots on 4.9 kernels (kswapd0 LRU risk).
-    log "performing single soft reboot (stop; sleep 2; start)..."
-    stop
-    sleep 2
-    start
+    log "scheduling detached single soft reboot (stop; sleep 2; start)..."
+    setsid /system/bin/sh -c 'sleep 1; /system/bin/stop; sleep 2; /system/bin/start' </dev/null >/dev/null 2>&1 &
     log "done. Wait ~20s then run: $0 status"
 }
 
