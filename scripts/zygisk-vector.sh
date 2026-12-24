@@ -305,6 +305,8 @@ cmd_start() {
 
     # 2. Start LSPosed/Vector daemon from its own directory WITHOUT Android 10-incompatible
     #    `unshare --propagation slave` (avoids contaminating global /data/resource-cache).
+    #    Pass --system-server-max-retry=0 so the daemon does NOT race with our single
+    #    detached soft reboot below.
     log "starting $FW_KIND daemon ($FW_PROC)..."
     (
         cd "$FW_MOD" || exit 1
@@ -312,10 +314,10 @@ cmd_start() {
             -Djava.class.path="$FW_MOD/daemon.apk" \
             /system/bin --nice-name="$FW_PROC" \
             "$FW_MAIN" \
-            --system-server-max-retry=3 \
+            --system-server-max-retry=0 \
             </dev/null >"$FW_LOG" 2>&1 &
     )
-    sleep 3
+    sleep 2
 
     # 3. Single soft reboot so zygote64 gets attached and daemon injects cleanly.
     #    MUST run via setsid detached from caller (e.g. APatch WebUI / window.ksu.exec),
